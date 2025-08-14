@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>전주 드론축구월드컵 - 크래싱 경기 관리</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Noto Sans KR', sans-serif; }
+        .tab-active { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .locked-tab { opacity: 0.5; cursor: not-allowed; }
+        .gradient-bg { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .card-shadow { box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        .match-card { transition: all 0.3s ease; }
+        .match-card:hover { transform: translateY(-2px); box-shadow: 0 15px 35px rgba(0,0,0,0.15); }
+        .qr-container { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Header -->
+    <header class="gradient-bg text-white py-6 shadow-lg">
+        <div class="container mx-auto px-4">
+            <div class="flex justify-between items-center">
+                <div>
+                    <h1 class="text-3xl font-bold">🚁 전주 드론축구월드컵</h1>
+                    <p class="text-blue-100 mt-1">크래싱 경기 관리 시스템</p>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div id="adminStatus" class="px-4 py-2 bg-white/20 rounded-full text-sm">
+                        공개 모드
+                    </div>
+                    <button id="loginBtn" class="bg-white text-purple-600 px-6 py-2 rounded-full font-medium hover:bg-gray-100 transition-colors">
+                        관리자 로그인
+                    </button>
+                    <button id="qrBtn" class="bg-yellow-400 text-purple-800 px-6 py-2 rounded-full font-medium hover:bg-yellow-300 transition-colors">
+                        QR 코드
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="bg-white shadow-md sticky top-0 z-40">
+        <div class="container mx-auto px-4">
+            <div class="flex space-x-1">
+                <button class="tab-btn px-6 py-4 font-medium transition-all duration-300 tab-active text-white" data-tab="bracket-management" id="bracketMgmtTab">
+                    🏆 대진표 관리
+                </button>
+                <button class="tab-btn px-6 py-4 font-medium transition-all duration-300 text-gray-600 hover:text-purple-600" data-tab="live-record" id="liveRecordTab">
+                    ⚡ 실시간 기록
+                </button>
+                <button class="tab-btn px-6 py-4 font-medium transition-all duration-300 text-gray-600 hover:text-purple-600" data-tab="bracket" data-tab="bracket">
+                    📋 대진표
+                </button>
+                <button class="tab-btn px-6 py-4 font-medium transition-all duration-300 text-gray-600 hover:text-purple-600" data-tab="results" data-tab="results">
+                    🏅 경기결과
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-8">
+        <!-- 대진표 관리 Tab -->
+        <div id="bracket-management" class="tab-content">
+            <div class="bg-white rounded-xl card-shadow p-8">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">🏆 대진표 관리</h2>
+                
+                <div class="mb-6">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">대진표 이미지 업로드</label>
+                    <div class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-purple-400 transition-colors">
+                        <input type="file" id="bracketImageUpload" accept="image/*" class="hidden">
+                        <div id="uploadArea" class="cursor-pointer">
+                            <div class="text-gray-400 mb-2">
+                                <svg class="mx-auto h-12 w-12" stroke="currentColor" fill="none" viewBox="0 0 48 48">
+                                    <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                            </div>
+                            <p class="text-gray-600">클릭하여 대진표 이미지를 업로드하세요</p>
+                            <p class="text-sm text-gray-400 mt-1">PNG, JPG, GIF 파일 지원</p>
+                        </div>
+                        <div id="imagePreview" class="hidden mt-4">
+                            <img id="previewImg" class="max-w-full h-auto rounded-lg shadow-md">
+                            <button id="removeImage" class="mt-2 text-red-500 hover:text-red-700 text-sm">이미지 제거</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex space-x-4">
+                    <button id="saveBracket" class="bg-purple-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-purple-700 transition-colors">
+                        대진표 저장
+                    </button>
+                    <button id="clearBracket" class="bg-gray-500 text-white px-6 py-3 rounded-lg font-medium hover:bg-gray-600 transition-colors">
+                        초기화
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 실시간 기록 Tab -->
+        <div id="live-record" class="tab-content hidden">
+            <div class="bg-white rounded-xl card-shadow p-8">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">⚡ 실시간 기록</h2>
+                
+                <div class="mb-6">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">경기 단계</label>
+                    <select id="matchStage" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                        <option value="qualifier">예선 (타임어택)</option>
+                        <option value="final">본선 (승패)</option>
+                    </select>
+                </div>
+
+                <div id="qualifierSection" class="space-y-4">
+                    <h3 class="text-lg font-semibold text-gray-800">예선 타임어택 기록</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">선수명</label>
+                            <input type="text" id="playerName" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent" placeholder="선수명 입력">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">기록 시간 (초)</label>
+                            <input type="number" id="timeRecord" step="0.01" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent" placeholder="예: 45.23">
+                        </div>
+                    </div>
+                    <button id="addTimeRecord" class="bg-green-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-green-700 transition-colors">
+                        기록 추가
+                    </button>
+                </div>
+
+                <div id="finalSection" class="space-y-4 hidden">
+                    <h3 class="text-lg font-semibold text-gray-800">본선 승패 기록</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">선수 A</label>
+                            <input type="text" id="playerA" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent" placeholder="선수 A 이름">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">선수 B</label>
+                            <input type="text" id="playerB" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent" placeholder="선수 B 이름">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">승자</label>
+                            <select id="winner" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                                <option value="">승자 선택</option>
+                                <option value="A">선수 A</option>
+                                <option value="B">선수 B</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button id="addMatchResult" class="bg-green-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-green-700 transition-colors">
+                        경기 결과 추가
+                    </button>
+                </div>
+
+                <!-- 기록된 결과 목록 -->
+                <div class="mt-8">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">기록된 결과</h3>
+                    <div id="recordsList" class="space-y-3">
+                        <!-- 동적으로 추가될 기록들 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 대진표 Tab -->
+        <div id="bracket" class="tab-content hidden">
+            <div class="bg-white rounded-xl card-shadow p-8">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">📋 대진표</h2>
+                <div id="bracketDisplay" class="text-center">
+                    <div class="text-gray-400 py-12">
+                        <svg class="mx-auto h-16 w-16 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                        </svg>
+                        <p class="text-lg">대진표가 아직 업로드되지 않았습니다</p>
+                        <p class="text-sm mt-2">관리자가 대진표를 업로드하면 여기에 표시됩니다</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 경기결과 Tab -->
+        <div id="results" class="tab-content hidden">
+            <div class="bg-white rounded-xl card-shadow p-8">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">🏅 경기결과</h2>
+                
+                <div class="mb-6">
+                    <div class="flex space-x-4 mb-4">
+                        <button id="showQualifier" class="px-4 py-2 bg-purple-600 text-white rounded-lg font-medium hover:bg-purple-700 transition-colors">
+                            예선 결과
+                        </button>
+                        <button id="showFinal" class="px-4 py-2 bg-gray-300 text-gray-700 rounded-lg font-medium hover:bg-gray-400 transition-colors">
+                            본선 결과
+                        </button>
+                    </div>
+                </div>
+
+                <div id="qualifierResults" class="results-section">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">예선 타임어택 결과</h3>
+                    <div id="qualifierResultsList" class="space-y-3">
+                        <div class="text-gray-400 text-center py-8">
+                            아직 기록된 예선 결과가 없습니다
+                        </div>
+                    </div>
+                </div>
+
+                <div id="finalResults" class="results-section hidden">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">본선 경기 결과</h3>
+                    <div id="finalResultsList" class="space-y-3">
+                        <div class="text-gray-400 text-center py-8">
+                            아직 기록된 본선 결과가 없습니다
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Login Modal -->
+    <div id="loginModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-xl p-8 max-w-md w-full mx-4 card-shadow">
+            <h3 class="text-xl font-bold text-gray-800 mb-4">관리자 로그인</h3>
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-2">비밀번호</label>
+                <input type="password" id="adminPassword" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent" placeholder="비밀번호를 입력하세요">
+            </div>
+            <div class="flex space-x-4">
+                <button id="loginSubmit" class="flex-1 bg-purple-600 text-white py-3 rounded-lg font-medium hover:bg-purple-700 transition-colors">
+                    로그인
+                </button>
+                <button id="loginCancel" class="flex-1 bg-gray-300 text-gray-700 py-3 rounded-lg font-medium hover:bg-gray-400 transition-colors">
+                    취소
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- QR Modal -->
+    <div id="qrModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-xl p-8 max-w-md w-full mx-4 card-shadow">
+            <h3 class="text-xl font-bold text-gray-800 mb-4 text-center">QR 코드로 접속하기</h3>
+            <div class="qr-container text-center mb-4">
+                <div id="qrcode" class="inline-block"></div>
+            </div>
+            <p class="text-sm text-gray-600 text-center mb-4">
+                선수들이 이 QR 코드를 스캔하여<br>
+                실시간으로 경기 결과를 확인할 수 있습니다
+            </p>
+            <button id="qrClose" class="w-full bg-purple-600 text-white py-3 rounded-lg font-medium hover:bg-purple-700 transition-colors">
+                닫기
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // 전역 상태 관리
+        let isAdminMode = false;
+        let gameData = {
+            bracket: null,
+            qualifierResults: [],
+            finalResults: []
+        };
+
+        // DOM 요소들
+        const loginBtn = document.getElementById('loginBtn');
+        const loginModal = document.getElementById('loginModal');
+        const loginSubmit = document.getElementById('loginSubmit');
+        const loginCancel = document.getElementById('loginCancel');
+        const adminPassword = document.getElementById('adminPassword');
+        const adminStatus = document.getElementById('adminStatus');
+        const qrBtn = document.getElementById('qrBtn');
+        const qrModal = document.getElementById('qrModal');
+        const qrClose = document.getElementById('qrClose');
+
+        // 탭 관련
+        const tabBtns = document.querySelectorAll('.tab-btn');
+        const tabContents = document.querySelectorAll('.tab-content');
+        const bracketMgmtTab = document.getElementById('bracketMgmtTab');
+        const liveRecordTab = document.getElementById('liveRecordTab');
+
+        // 대진표 관리
+        const bracketImageUpload = document.getElementById('bracketImageUpload');
+        const uploadArea = document.getElementById('uploadArea');
+        const imagePreview = document.getElementById('imagePreview');
+        const previewImg = document.getElementById('previewImg');
+        const removeImage = document.getElementById('removeImage');
+        const saveBracket = document.getElementById('saveBracket');
+        const clearBracket = document.getElementById('clearBracket');
+
+        // 실시간 기록
+        const matchStage = document.getElementById('matchStage');
+        const qualifierSection = document.getElementById('qualifierSection');
+        const finalSection = document.getElementById('finalSection');
+        const addTimeRecord = document.getElementById('addTimeRecord');
+        const addMatchResult = document.getElementById('addMatchResult');
+        const recordsList = document.getElementById('recordsList');
+
+        // 결과 표시
+        const showQualifier = document.getElementById('showQualifier');
+        const showFinal = document.getElementById('showFinal');
+        const qualifierResults = document.getElementById('qualifierResults');
+        const finalResults = document.getElementById('finalResults');
+
+        // 초기화
+        function init() {
+            loadGameData();
+            updateUI();
+            updateTabAccess();
+            generateQRCode();
+        }
+
+        // 로그인 관련
+        loginBtn.addEventListener('click', () => {
+            if (isAdminMode) {
+                logout();
+            } else {
+                loginModal.classList.remove('hidden');
+                loginModal.classList.add('flex');
+                adminPassword.focus();
+            }
+        });
+
+        loginSubmit.addEventListener('click', () => {
+            if (adminPassword.value === 'dclass') {
+                login();
+                loginModal.classList.add('hidden');
+                loginModal.classList.remove('flex');
+                adminPassword.value = '';
+            } else {
+                alert('비밀번호가 올바르지 않습니다.');
+                adminPassword.focus();
+            }
+        });
+
+        loginCancel.addEventListener('click', () => {
+            loginModal.classList.add('hidden');
+            loginModal.classList.remove('flex');
+            adminPassword.value = '';
+        });
+
+        adminPassword.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                loginSubmit.click();
+            }
+        });
+
+        function login() {
+            isAdminMode = true;
+            adminStatus.textContent = '관리자 모드';
+            adminStatus.classList.add('bg-green-500/20', 'text-green-100');
+            adminStatus.classList.remove('bg-white/20');
+            loginBtn.textContent = '로그아웃';
+            updateTabAccess();
+        }
+
+        function logout() {
+            isAdminMode = false;
+            adminStatus.textContent = '공개 모드';
+            adminStatus.classList.remove('bg-green-500/20', 'text-green-100');
+            adminStatus.classList.add('bg-white/20');
+            loginBtn.textContent = '관리자 로그인';
+            updateTabAccess();
+            // 공개 모드에서는 대진표 탭으로 이동
+            switchTab('bracket');
+        }
+
+        function updateTabAccess() {
+            if (isAdminMode) {
+                bracketMgmtTab.classList.remove('locked-tab');
+                liveRecordTab.classList.remove('locked-tab');
+                bracketMgmtTab.style.pointerEvents = 'auto';
+                liveRecordTab.style.pointerEvents = 'auto';
+            } else {
+                bracketMgmtTab.classList.add('locked-tab');
+                liveRecordTab.classList.add('locked-tab');
+                bracketMgmtTab.style.pointerEvents = 'none';
+                liveRecordTab.style.pointerEvents = 'none';
+            }
+        }
+
+        // QR 코드 관련
+        qrBtn.addEventListener('click', () => {
+            qrModal.classList.remove('hidden');
+            qrModal.classList.add('flex');
+        });
+
+        qrClose.addEventListener('click', () => {
+            qrModal.classList.add('hidden');
+            qrModal.classList.remove('flex');
+        });
+
+        function generateQRCode() {
+            const qrContainer = document.getElementById('qrcode');
+            qrContainer.innerHTML = '';
+            QRCode.toCanvas(qrContainer, window.location.href, {
+                width: 200,
+                height: 200,
+                colorDark: '#667eea',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.H
+            });
+        }
+
+        // 탭 전환
+        tabBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const tabName = btn.getAttribute('data-tab');
+                if (!btn.classList.contains('locked-tab')) {
+                    switchTab(tabName);
+                }
+            });
+        });
+
+        function switchTab(tabName) {
+            // 탭 버튼 스타일 업데이트
+            tabBtns.forEach(btn => {
+                if (btn.getAttribute('data-tab') === tabName) {
+                    btn.classList.add('tab-active', 'text-white');
+                    btn.classList.remove('text-gray-600');
+                } else {
+                    btn.classList.remove('tab-active', 'text-white');
+                    btn.classList.add('text-gray-600');
+                }
+            });
+
+            // 탭 컨텐츠 표시/숨김
+            tabContents.forEach(content => {
+                if (content.id === tabName) {
+                    content.classList.remove('hidden');
+                } else {
+                    content.classList.add('hidden');
+                }
+            });
+        }
+
+        // 대진표 이미지 업로드
+        uploadArea.addEventListener('click', () => {
+            bracketImageUpload.click();
+        });
+
+        bracketImageUpload.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    previewImg.src = e.target.result;
+                    imagePreview.classList.remove('hidden');
+                    uploadArea.style.display = 'none';
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        removeImage.addEventListener('click', () => {
+            bracketImageUpload.value = '';
+            imagePreview.classList.add('hidden');
+            uploadArea.style.display = 'block';
+        });
+
+        saveBracket.addEventListener('click', () => {
+            if (previewImg.src) {
+                gameData.bracket = previewImg.src;
+                saveGameData();
+                updateBracketDisplay();
+                alert('대진표가 저장되었습니다!');
+            } else {
+                alert('먼저 이미지를 업로드해주세요.');
+            }
+        });
+
+        clearBracket.addEventListener('click', () => {
+            if (confirm('대진표를 초기화하시겠습니까?')) {
+                gameData.bracket = null;
+                bracketImageUpload.value = '';
+                imagePreview.classList.add('hidden');
+                uploadArea.style.display = 'block';
+                saveGameData();
+                updateBracketDisplay();
+            }
+        });
+
+        // 실시간 기록 관련
+        matchStage.addEventListener('change', () => {
+            if (matchStage.value === 'qualifier') {
+                qualifierSection.classList.remove('hidden');
+                finalSection.classList.add('hidden');
+            } else {
+                qualifierSection.classList.add('hidden');
+                finalSection.classList.remove('hidden');
+            }
+        });
+
+        addTimeRecord.addEventListener('click', () => {
+            const playerName = document.getElementById('playerName').value.trim();
+            const timeRecord = parseFloat(document.getElementById('timeRecord').value);
+
+            if (!playerName || !timeRecord) {
+                alert('선수명과 기록 시간을 모두 입력해주세요.');
+                return;
+            }
+
+            const record = {
+                id: Date.now(),
+                player: playerName,
+                time: timeRecord,
+                timestamp: new Date().toLocaleString('ko-KR')
+            };
+
+            gameData.qualifierResults.push(record);
+            saveGameData();
+            updateRecordsList();
+            updateResultsDisplay();
+
+            // 입력 필드 초기화
+            document.getElementById('playerName').value = '';
+            document.getElementById('timeRecord').value = '';
+
+            alert('기록이 추가되었습니다!');
+        });
+
+        addMatchResult.addEventListener('click', () => {
+            const playerA = document.getElementById('playerA').value.trim();
+            const playerB = document.getElementById('playerB').value.trim();
+            const winner = document.getElementById('winner').value;
+
+            if (!playerA || !playerB || !winner) {
+                alert('모든 필드를 입력해주세요.');
+                return;
+            }
+
+            const winnerName = winner === 'A' ? playerA : playerB;
+            const loserName = winner === 'A' ? playerB : playerA;
+
+            const match = {
+                id: Date.now(),
+                playerA: playerA,
+                playerB: playerB,
+                winner: winnerName,
+                loser: loserName,
+                timestamp: new Date().toLocaleString('ko-KR')
+            };
+
+            gameData.finalResults.push(match);
+            saveGameData();
+            updateRecordsList();
+            updateResultsDisplay();
+
+            // 입력 필드 초기화
+            document.getElementById('playerA').value = '';
+            document.getElementById('playerB').value = '';
+            document.getElementById('winner').value = '';
+
+            alert('경기 결과가 추가되었습니다!');
+        });
+
+        // 결과 표시 전환
+        showQualifier.addEventListener('click', () => {
+            showQualifier.classList.add('bg-purple-600', 'text-white');
+            showQualifier.classList.remove('bg-gray-300', 'text-gray-700');
+            showFinal.classList.remove('bg-purple-600', 'text-white');
+            showFinal.classList.add('bg-gray-300', 'text-gray-700');
+            
+            qualifierResults.classList.remove('hidden');
+            finalResults.classList.add('hidden');
+        });
+
+        showFinal.addEventListener('click', () => {
+            showFinal.classList.add('bg-purple-600', 'text-white');
+            showFinal.classList.remove('bg-gray-300', 'text-gray-700');
+            showQualifier.classList.remove('bg-purple-600', 'text-white');
+            showQualifier.classList.add('bg-gray-300', 'text-gray-700');
+            
+            finalResults.classList.remove('hidden');
+            qualifierResults.classList.add('hidden');
+        });
+
+        // 데이터 관리
+        function saveGameData() {
+            localStorage.setItem('droneGameData', JSON.stringify(gameData));
+        }
+
+        function loadGameData() {
+            const saved = localStorage.getItem('droneGameData');
+            if (saved) {
+                gameData = JSON.parse(saved);
+            }
+        }
+
+        // UI 업데이트 함수들
+        function updateUI() {
+            updateBracketDisplay();
+            updateRecordsList();
+            updateResultsDisplay();
+        }
+
+        function updateBracketDisplay() {
+            const bracketDisplay = document.getElementById('bracketDisplay');
+            if (gameData.bracket) {
+                bracketDisplay.innerHTML = `<img src="${gameData.bracket}" class="max-w-full h-auto rounded-lg shadow-lg">`;
+            } else {
+                bracketDisplay.innerHTML = `
+                    <div class="text-gray-400 py-12">
+                        <svg class="mx-auto h-16 w-16 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                        </svg>
+                        <p class="text-lg">대진표가 아직 업로드되지 않았습니다</p>
+                        <p class="text-sm mt-2">관리자가 대진표를 업로드하면 여기에 표시됩니다</p>
+                    </div>
+                `;
+            }
+        }
+
+        function updateRecordsList() {
+            const recordsList = document.getElementById('recordsList');
+            const allRecords = [
+                ...gameData.qualifierResults.map(r => ({...r, type: 'qualifier'})),
+                ...gameData.finalResults.map(r => ({...r, type: 'final'}))
+            ].sort((a, b) => b.id - a.id);
+
+            if (allRecords.length === 0) {
+                recordsList.innerHTML = '<div class="text-gray-400 text-center py-4">아직 기록된 결과가 없습니다</div>';
+                return;
+            }
+
+            recordsList.innerHTML = allRecords.map(record => {
+                if (record.type === 'qualifier') {
+                    return `
+                        <div class="match-card bg-blue-50 border border-blue-200 rounded-lg p-4 flex justify-between items-center">
+                            <div>
+                                <div class="font-medium text-blue-800">${record.player}</div>
+                                <div class="text-sm text-blue-600">예선 기록: ${record.time}초</div>
+                                <div class="text-xs text-gray-500">${record.timestamp}</div>
+                            </div>
+                            ${isAdminMode ? `<button onclick="deleteRecord('qualifier', ${record.id})" class="text-red-500 hover:text-red-700 text-sm">삭제</button>` : ''}
+                        </div>
+                    `;
+                } else {
+                    return `
+                        <div class="match-card bg-green-50 border border-green-200 rounded-lg p-4 flex justify-between items-center">
+                            <div>
+                                <div class="font-medium text-green-800">${record.playerA} vs ${record.playerB}</div>
+                                <div class="text-sm text-green-600">승자: ${record.winner}</div>
+                                <div class="text-xs text-gray-500">${record.timestamp}</div>
+                            </div>
+                            ${isAdminMode ? `<button onclick="deleteRecord('final', ${record.id})" class="text-red-500 hover:text-red-700 text-sm">삭제</button>` : ''}
+                        </div>
+                    `;
+                }
+            }).join('');
+        }
+
+        function updateResultsDisplay() {
+            // 예선 결과 업데이트
+            const qualifierResultsList = document.getElementById('qualifierResultsList');
+            if (gameData.qualifierResults.length === 0) {
+                qualifierResultsList.innerHTML = '<div class="text-gray-400 text-center py-8">아직 기록된 예선 결과가 없습니다</div>';
+            } else {
+                const sortedQualifier = [...gameData.qualifierResults].sort((a, b) => a.time - b.time);
+                qualifierResultsList.innerHTML = sortedQualifier.map((record, index) => `
+                    <div class="match-card bg-gradient-to-r from-blue-50 to-blue-100 border border-blue-200 rounded-lg p-4 flex justify-between items-center">
+                        <div class="flex items-center space-x-4">
+                            <div class="text-2xl font-bold text-blue-600">${index + 1}</div>
+                            <div>
+                                <div class="font-medium text-blue-800 text-lg">${record.player}</div>
+                                <div class="text-blue-600">${record.time}초</div>
+                            </div>
+                        </div>
+                        <div class="text-xs text-gray-500">${record.timestamp}</div>
+                    </div>
+                `).join('');
+            }
+
+            // 본선 결과 업데이트
+            const finalResultsList = document.getElementById('finalResultsList');
+            if (gameData.finalResults.length === 0) {
+                finalResultsList.innerHTML = '<div class="text-gray-400 text-center py-8">아직 기록된 본선 결과가 없습니다</div>';
+            } else {
+                finalResultsList.innerHTML = gameData.finalResults.map(match => `
+                    <div class="match-card bg-gradient-to-r from-green-50 to-green-100 border border-green-200 rounded-lg p-4">
+                        <div class="flex justify-between items-center mb-2">
+                            <div class="text-lg font-medium text-green-800">${match.playerA} vs ${match.playerB}</div>
+                            <div class="text-xs text-gray-500">${match.timestamp}</div>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="px-3 py-1 bg-green-500 text-white rounded-full text-sm font-medium">승자: ${match.winner}</span>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // 기록 삭제 함수
+        function deleteRecord(type, id) {
+            if (!confirm('이 기록을 삭제하시겠습니까?')) return;
+
+            if (type === 'qualifier') {
+                gameData.qualifierResults = gameData.qualifierResults.filter(r => r.id !== id);
+            } else {
+                gameData.finalResults = gameData.finalResults.filter(r => r.id !== id);
+            }
+
+            saveGameData();
+            updateRecordsList();
+            updateResultsDisplay();
+        }
+
+        // 페이지 로드 시 초기화
+        document.addEventListener('DOMContentLoaded', init);
+
+        // 실시간 업데이트를 위한 주기적 체크 (다른 탭에서 변경사항 반영)
+        setInterval(() => {
+            const currentData = localStorage.getItem('droneGameData');
+            if (currentData && currentData !== JSON.stringify(gameData)) {
+                loadGameData();
+                updateUI();
+            }
+        }, 1000);
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'96ef28c94659eab3',t:'MTc1NTE2MDk1MS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
